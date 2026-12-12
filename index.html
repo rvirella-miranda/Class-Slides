@@ -97,6 +97,15 @@ body.so #peek{display:flex}
 main>section{min-height:0}#mSt{min-height:0}
 #stEditor{flex:1;min-height:240px;overflow:auto;padding:2px 4px 2px 2px}#stEditor>*{flex:none}
 #mSt.editing>:is(#stGrid,.set,#stNote){display:none}
+.perbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.pers{display:flex;flex-wrap:wrap;gap:6px}
+.pers button{font-size:15px}
+.pers button[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
+#perSkill{flex:1 1 260px;min-height:44px;border-radius:12px;border:1px dashed var(--gold);background:var(--field);color:var(--ink);padding:0 14px;font:700 clamp(18px,1.7vw,26px)/1.2 var(--fun)}
+#perSkill::placeholder{color:var(--soft);font-weight:600}
+body.present #perSkill{border-color:transparent;background:transparent;pointer-events:none;padding-left:0}
+body.present #perSkill:placeholder-shown{display:none}
+.pel input{min-height:40px;font-size:16px;border-radius:10px;border:1px solid var(--line);background:var(--field);color:var(--ink);padding:0 10px;flex:1 1 200px;font-weight:700}
 #svName{min-height:44px;font-size:16px;border-radius:12px;border:1px solid var(--line);background:var(--field);color:var(--ink);padding:0 12px;flex:1 1 220px}
 .svl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
 .svl li{display:flex;flex-wrap:wrap;align-items:center;gap:8px;border:1px solid var(--line);border-radius:12px;background:var(--field);padding:6px 6px 6px 14px}
@@ -656,6 +665,10 @@ h3{font:800 17px/1.2 var(--fun);margin:4px 0 0;color:var(--gold)}
       </div>
 
       <div id="mSt" class="mode" hidden>
+        <div class="perbar">
+          <div class="pers" id="perBtns" role="group" aria-label="Class period"></div>
+          <input id="perSkill" type="text" placeholder="Today’s skill, like Solving two-step equations" aria-label="Today’s skill for this period">
+        </div>
         <div class="row">
           <b id="stRound" class="rnd"></b>
           <button id="stPrev" aria-label="Previous rotation">Prev</button><button id="stNext" class="go">Next rotation</button><button id="stEdit">Edit stations</button>
@@ -667,7 +680,7 @@ h3{font:800 17px/1.2 var(--fun);margin:4px 0 0;color:var(--gold)}
         </div>
         <div id="stEditor" class="editor" hidden>
           <div class="seg" id="edTabs" role="group" aria-label="Edit">
-            <button data-t="edSt" aria-pressed="true">Stations</button><button data-t="edGr" aria-pressed="false">Groups</button><button data-t="edPl" aria-pressed="false">Schedule</button><button data-t="edSv" aria-pressed="false">Saved setups</button>
+            <button data-t="edSt" aria-pressed="true">Stations</button><button data-t="edGr" aria-pressed="false">Groups</button><button data-t="edPl" aria-pressed="false">Schedule</button><button data-t="edPe" aria-pressed="false">Periods</button><button data-t="edSv" aria-pressed="false">Saved setups</button>
           </div>
           <div id="edSt" class="editor">
             <label class="sm" for="stStations">Stations, one per line</label><textarea id="stStations" rows="6"></textarea>
@@ -684,6 +697,12 @@ h3{font:800 17px/1.2 var(--fun);margin:4px 0 0;color:var(--gold)}
             <div class="row"><button id="plAuto">Fill automatically</button><button id="plAdd">Add round</button><button id="plDel">Remove last round</button></div>
             <div class="scroll"><table id="plTable"></table></div>
             <div id="plWarn" class="note"></div>
+          </div>
+          <div id="edPe" class="editor" hidden>
+            <div class="sm">Each period keeps its own stations, groups, schedule and skill. Switch with the period buttons above the stations; changes save to the period that’s picked.</div>
+            <ul id="peList" class="svl"></ul>
+            <div class="row"><button id="peAdd">Add period</button><button id="peReset">Reset this period to the 12-minute plan</button></div>
+            <div id="peMsg" class="note" aria-live="polite"></div>
           </div>
           <div id="edSv" class="editor" hidden>
             <div class="sm">Save the stations, groups and schedule under a name, then load it on the day you need it.</div>
@@ -772,7 +791,7 @@ $('startBtn').onclick=()=>{running?(stop(),$('status').textContent='Paused'):sta
 $('resetBtn').onclick=()=>setTime(total);
 $('plus').onclick=()=>{if(running){endAt+=60000;total+=60;step()}else{total=left+60;left=total;draw()}};
 $('minus').onclick=()=>{if(running){endAt=Math.max(Date.now()+1000,endAt-60000);step()}else{left=Math.max(60,left-60);total=left;draw()}};
-$('presets').innerHTML=[1,2,3,5,10,15,20,30].map(m=>`<button data-m="${m}">${m} min</button>`).join('');
+$('presets').innerHTML=[1,2,3,5,10,12,15,20,30].map(m=>`<button data-m="${m}">${m} min</button>`).join('');
 $('presets').onclick=e=>{const b=e.target.closest('button');if(b)setTime(b.dataset.m*60)};
 $('setBtn').onclick=()=>{const v=parseFloat($('tmin').value);if(v>0)setTime(Math.round(v*60))};
 $('tmin').onkeydown=e=>{if(e.key==='Enter')$('setBtn').click()};
@@ -814,7 +833,7 @@ if(!groups){const old=store.get('stG',SAMPLE_GR);groups=old.split('\n').map(x=>x
 if(!roster)roster=[...new Set(groups.flatMap(g=>g.names))];
 const stList=()=>stS.split('\n').map(x=>x.trim()).filter(Boolean);
 const gc=i=>gcol[i%gcol.length];
-function stSave(){store.set('stS',stS);store.set('stGroups',groups);store.set('stRoster',roster);store.set('stPlan',plan);store.set('stPlanCustom',planCustom);store.set('stSample',stSample)}
+function stSave(){store.set('stS',stS);store.set('stGroups',groups);store.set('stRoster',roster);store.set('stPlan',plan);store.set('stPlanCustom',planCustom);store.set('stSample',stSample);if(periods&&periods[perA]){periods[perA].d=snap();perStore()}}
 function autoFill(){const S=stList().length;const pinned=new Map();groups.forEach((g,i)=>{if(g.stay>=0&&g.stay<S&&!pinned.has(g.stay))pinned.set(g.stay,i)});
   const free=[...Array(S).keys()].filter(k=>!pinned.has(k)),mov=groups.map((g,i)=>i).filter(i=>![...pinned.values()].includes(i));const R=Math.max(free.length,1);
   plan=Array.from({length:R},(_, r)=>{const row=Array(S).fill(-1);pinned.forEach((gi,k)=>row[k]=gi);free.forEach((k,j)=>{const idx=((j-r)%free.length+free.length)%free.length;row[k]=idx<mov.length?mov[idx]:-1});return row});planCustom=false}
@@ -823,10 +842,10 @@ function normPlan(){const S=stList().length;if(!plan||!plan.length||!planCustom)
 function stDraw(){normPlan();const st=stList(),S=st.length,g=$('stGrid');g.innerHTML='';
   if(!S){g.textContent='Click Edit stations to add your stations and groups.';$('stRound').textContent='';$('stNote').textContent='';return}
   const R=plan.length;stR=((stR%R)+R)%R;store.set('stR',stR);$('stRound').textContent='Rotation '+(stR+1)+' of '+R;
-  st.forEach((name,i)=>{const gi=plan[stR][i],grp=groups[gi];const c=document.createElement('div');c.className='stc';
+  st.forEach((name,i)=>{const gi=plan[stR][i],grp=groups[gi];if(!grp&&st.some((n2,j)=>j!==i&&n2===name&&groups[plan[stR][j]]))return;const c=document.createElement('div');c.className='stc';
     const n=document.createElement('div');n.className='stn';n.textContent=name;c.append(n);
     if(grp){const b=document.createElement('span');b.className='stg';b.style.background=gc(gi);b.textContent=grp.label;const pp=document.createElement('div');pp.className='stp';pp.textContent=grp.names.join(', ')||'No students yet';c.append(b,pp)}
-    else{const pp=document.createElement('div');pp.className='stp open';pp.textContent='Open';c.append(pp)}
+    else{const pp=document.createElement('div');pp.className='stp open';pp.textContent=/teacher/i.test(name)?'No group this round. Teacher checks work around the room.':'Open';c.append(pp)}
     g.append(c)});
   const notes=[];if(stSample)notes.push('Sample stations and names. Click Edit stations to use your class.');
   const used=new Set(plan.flat());const out=groups.map((g,i)=>i).filter(i=>!used.has(i));if(out.length)notes.push(out.map(i=>groups[i].label).join(', ')+(out.length>1?' are':' is')+' not in the schedule. Add a station or set it in Schedule.');
@@ -834,7 +853,7 @@ function stDraw(){normPlan();const st=stList(),S=st.length,g=$('stGrid');g.inner
 function stGo(d){stR+=d;stDraw()}
 $('stPrev').onclick=()=>stGo(-1);$('stNext').onclick=()=>stGo(1);
 /* editor */
-function edTab(id){['edSt','edGr','edPl','edSv'].forEach(t=>$(t).hidden=t!==id);document.querySelectorAll('#edTabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===id));if(id==='edGr')drawGroups();if(id==='edPl')drawPlan();if(id==='edSv')drawSaved()}
+function edTab(id){['edSt','edGr','edPl','edPe','edSv'].forEach(t=>$(t).hidden=t!==id);document.querySelectorAll('#edTabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===id));if(id==='edGr')drawGroups();if(id==='edPl')drawPlan();if(id==='edSv')drawSaved();if(id==='edPe')drawPeriods()}
 $('edTabs').onclick=e=>{const b=e.target.closest('button');if(b)edTab(b.dataset.t)};
 function changed(){stSample=false;stSave()}
 function mkChip(name,cls){const b=document.createElement('button');b.type='button';b.className='chip'+(cls?' '+cls:'');b.textContent=name;return b}
@@ -890,6 +909,35 @@ let undoSet=null;
 function svMsg(t,canUndoLoad,undoFn){const m=$('svMsg');m.textContent=t;const fn=canUndoLoad?()=>{const d=undoSet;stS=d.stS;groups=d.groups;roster=d.roster;plan=d.plan;planCustom=d.planCustom;stSave();$('stStations').value=stS;$('stRoster').value=roster.join('\n');svMsg('Went back to what you had before.')}:undoFn;
   if(fn){const u=document.createElement('button');u.type='button';u.textContent='Undo';u.onclick=fn;m.append(u)}}
 $('svForm').onsubmit=e=>{e.preventDefault();const n=$('svName').value.trim()||('Setup '+(sets.length+1));const ex=sets.find(x=>x.name===n);if(ex){ex.d=snap();ex.at=Date.now()}else sets.push({name:n,at:Date.now(),d:snap()});store.set('stSets',sets);$('svName').value='';drawSaved();svMsg((ex?'Updated “':'Saved “')+n+'”.')};
+
+/* class periods */
+var periods=store.get('stPeriods',null),perA=store.get('stPer',0);
+const PLAN12={stS:"Teacher Table\niReady\nWorksheet\nWorksheet",groups:[{label:'Group A',names:[],stay:-1},{label:'Group B',names:[],stay:-1},{label:'Group C',names:[],stay:-1}],roster:[],plan:[[0,1,2,-1],[1,-1,0,2],[-1,2,0,1],[2,0,1,-1]],planCustom:true};
+const plan12=()=>JSON.parse(JSON.stringify(PLAN12));
+const mkPer=name=>({name,skill:'',r:0,d:plan12()});
+function perStore(){store.set('stPeriods',periods);store.set('stPer',perA)}
+function applyD(d,r){d=JSON.parse(JSON.stringify(d));stS=d.stS;groups=d.groups;roster=d.roster;plan=d.plan;planCustom=d.planCustom;stR=r||0;stSample=false;actG=0;stSave();
+  if(!$('stEditor').hidden){$('stStations').value=stS;$('stRoster').value=roster.join('\n');const t=document.querySelector('#edTabs button[aria-pressed=true]');if(t)edTab(t.dataset.t)}stDraw()}
+function loadPer(i){if(periods[perA]){periods[perA].d=snap();periods[perA].r=stR}perA=i;perStore();applyD(periods[i].d,periods[i].r);drawPerBar()}
+function drawPerBar(){const b=$('perBtns');b.innerHTML='';periods.forEach((p,i)=>{const x=document.createElement('button');x.type='button';x.textContent=p.name||('Period '+(i+1));x.setAttribute('aria-pressed',i===perA);x.onclick=()=>{if(i!==perA)loadPer(i)};b.append(x)});
+  $('perSkill').value=periods[perA]?.skill||''}
+$('perSkill').oninput=()=>{if(periods[perA]){periods[perA].skill=$('perSkill').value;perStore()}};
+function peMsg(t,undo){const m=$('peMsg');m.textContent=t;if(undo){const u=document.createElement('button');u.type='button';u.textContent='Undo';u.onclick=undo;m.append(u)}}
+function drawPeriods(){const ul=$('peList');ul.innerHTML='';periods.forEach((p,i)=>{const li=document.createElement('li');li.className='pel';
+  const inp=document.createElement('input');inp.value=p.name;inp.setAttribute('aria-label','Period name');inp.oninput=()=>{p.name=inp.value;perStore();drawPerBar()};
+  const sm=document.createElement('span');sm.className='sm';sm.textContent=i===perA?'Showing now':p.d.groups.length+' groups';
+  const del=document.createElement('button');del.type='button';del.textContent='Remove';del.setAttribute('aria-label','Remove '+p.name);del.disabled=periods.length<2;
+  del.onclick=()=>{const was=perA;if(i===perA){periods[perA].d=snap();periods[perA].r=stR}const gone=periods.splice(i,1)[0];
+    if(i===was){perA=Math.min(i,periods.length-1);perStore();applyD(periods[perA].d,periods[perA].r)}else if(i<was){perA--;perStore()}
+    drawPerBar();drawPeriods();peMsg('Removed “'+gone.name+'”. ',()=>{periods.splice(i,0,gone);if(i<=perA&&i!==was)perA++;perStore();drawPerBar();drawPeriods();peMsg('Brought back “'+gone.name+'”.')})};
+  li.append(inp,sm,del);ul.append(li)})}
+$('peAdd').onclick=()=>{periods.push(mkPer('Period '+(periods.length+1)));perStore();drawPerBar();drawPeriods();peMsg('Added a period with the 12-minute plan. Rename it above.')};
+$('peReset').onclick=()=>{const before=snap(),r=stR,keep=roster;const d=plan12();d.roster=keep;applyD(d,0);peMsg('This period now has the 12-minute plan with empty groups. ',()=>{applyD(before,r);peMsg('Went back to what you had before.')})};
+if(!periods){
+  if(!stSample&&!sets.some(x=>x.name==='My setup before periods')){sets.push({name:'My setup before periods',at:Date.now(),d:snap()});store.set('stSets',sets)}
+  periods=[mkPer('P1 · Pre-Algebra'),mkPer('P3 · Algebra 1'),mkPer('P8 · Algebra 1')];perA=0;perStore();applyD(periods[0].d,0);
+}else{perA=Math.min(Math.max(0,perA),periods.length-1)}
+drawPerBar();
 function backupText(){const data={};try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith('xb-'))data[k]=localStorage.getItem(k)}}catch(e){}return JSON.stringify({app:'classroom-board',v:1,saved:new Date().toISOString(),data})}
 function restore(txt){let o;try{o=JSON.parse(txt.trim())}catch(e){$('bkMsg').textContent='That doesn’t look like a backup. Make sure you copied the whole thing.';return}
   if(!o||o.app!=='classroom-board'||!o.data){$('bkMsg').textContent='That isn’t a Classroom board backup.';return}
