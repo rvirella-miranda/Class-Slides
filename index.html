@@ -97,6 +97,11 @@ body.so #peek{display:flex}
 main>section{min-height:0}#mSt{min-height:0}
 #stEditor{flex:1;min-height:240px;overflow:auto;padding:2px 4px 2px 2px}#stEditor>*{flex:none}
 #mSt.editing>:is(#stGrid,.set,#stNote){display:none}
+#svName{min-height:44px;font-size:16px;border-radius:12px;border:1px solid var(--line);background:var(--field);color:var(--ink);padding:0 12px;flex:1 1 220px}
+.svl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.svl li{display:flex;flex-wrap:wrap;align-items:center;gap:8px;border:1px solid var(--line);border-radius:12px;background:var(--field);padding:6px 6px 6px 14px}
+.svl b{flex:1 1 160px}.svl .sm{flex:1 1 140px}
+.svl:empty::after{content:'No saved setups yet.';color:var(--soft);font-size:15px}
 .grcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
 .grc{--gc:#888;border:2px solid var(--line);border-radius:14px;background:var(--field);padding:10px;display:flex;flex-direction:column;gap:8px;cursor:pointer}
 .grc.act{border-color:var(--gc);box-shadow:0 0 0 3px color-mix(in srgb,var(--gc) 25%,transparent)}
@@ -662,7 +667,7 @@ h3{font:800 17px/1.2 var(--fun);margin:4px 0 0;color:var(--gold)}
         </div>
         <div id="stEditor" class="editor" hidden>
           <div class="seg" id="edTabs" role="group" aria-label="Edit">
-            <button data-t="edSt" aria-pressed="true">Stations</button><button data-t="edGr" aria-pressed="false">Groups</button><button data-t="edPl" aria-pressed="false">Schedule</button>
+            <button data-t="edSt" aria-pressed="true">Stations</button><button data-t="edGr" aria-pressed="false">Groups</button><button data-t="edPl" aria-pressed="false">Schedule</button><button data-t="edSv" aria-pressed="false">Saved setups</button>
           </div>
           <div id="edSt" class="editor">
             <label class="sm" for="stStations">Stations, one per line</label><textarea id="stStations" rows="6"></textarea>
@@ -679,6 +684,20 @@ h3{font:800 17px/1.2 var(--fun);margin:4px 0 0;color:var(--gold)}
             <div class="row"><button id="plAuto">Fill automatically</button><button id="plAdd">Add round</button><button id="plDel">Remove last round</button></div>
             <div class="scroll"><table id="plTable"></table></div>
             <div id="plWarn" class="note"></div>
+          </div>
+          <div id="edSv" class="editor" hidden>
+            <div class="sm">Save the stations, groups and schedule under a name, then load it on the day you need it.</div>
+            <form id="svForm" class="row"><input id="svName" type="text" placeholder="Name, like Monday math centers" aria-label="Setup name"><button type="submit" class="go">Save current setup</button></form>
+            <ul id="svList" class="svl"></ul>
+            <div id="svMsg" class="note" aria-live="polite"></div>
+            <h3>Back up the whole board</h3>
+            <div class="sm">A backup holds everything except your pictures: saved setups, stations, messages, events, links and settings. Keep it in Google Drive or email it to yourself, and restore it on any computer.</div>
+            <div class="row"><button id="bkDl">Download backup file</button><button id="bkCopy">Copy backup code</button>
+              <span class="file"><button tabindex="-1" aria-hidden="true">Restore from backup file</button><input id="bkFile" type="file" accept=".json,application/json,text/plain" aria-label="Restore from backup file"></span></div>
+            <label class="sm" for="bkCode">Or paste a backup code here to restore it</label>
+            <textarea id="bkCode" rows="3"></textarea>
+            <div class="row"><button id="bkPaste">Restore from code</button></div>
+            <div id="bkMsg" class="note" aria-live="polite"></div>
           </div>
           <div class="row"><button id="stDone" class="go">Done</button><button id="stReset">Back to rotation 1</button></div>
         </div>
@@ -815,7 +834,7 @@ function stDraw(){normPlan();const st=stList(),S=st.length,g=$('stGrid');g.inner
 function stGo(d){stR+=d;stDraw()}
 $('stPrev').onclick=()=>stGo(-1);$('stNext').onclick=()=>stGo(1);
 /* editor */
-function edTab(id){['edSt','edGr','edPl'].forEach(t=>$(t).hidden=t!==id);document.querySelectorAll('#edTabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===id));if(id==='edGr')drawGroups();if(id==='edPl')drawPlan()}
+function edTab(id){['edSt','edGr','edPl','edSv'].forEach(t=>$(t).hidden=t!==id);document.querySelectorAll('#edTabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===id));if(id==='edGr')drawGroups();if(id==='edPl')drawPlan();if(id==='edSv')drawSaved()}
 $('edTabs').onclick=e=>{const b=e.target.closest('button');if(b)edTab(b.dataset.t)};
 function changed(){stSample=false;stSave()}
 function mkChip(name,cls){const b=document.createElement('button');b.type='button';b.className='chip'+(cls?' '+cls:'');b.textContent=name;return b}
@@ -857,6 +876,34 @@ $('stStations').oninput=()=>{stS=$('stStations').value;const S=stList().length;g
 $('stEdit').onclick=()=>{$('stStations').value=stS;$('stRoster').value=roster.join('\n');$('stEditor').hidden=false;$('mSt').classList.add('editing');edTab('edSt');$('stStations').focus()};
 $('stDone').onclick=()=>{stSave();$('stEditor').hidden=true;$('mSt').classList.remove('editing');stDraw()};
 $('stReset').onclick=()=>{stR=0;stDraw()};
+/* saved setups + backup */
+let sets=store.get('stSets',[]);
+function snap(){return JSON.parse(JSON.stringify({stS,groups,roster,plan,planCustom}))}
+function drawSaved(){const ul=$('svList');ul.innerHTML='';sets.forEach((x,i)=>{const li=document.createElement('li');const b=document.createElement('b');b.textContent=x.name;
+  const sm=document.createElement('span');sm.className='sm';const n=x.d.stS.split('\n').filter(l=>l.trim()).length;sm.textContent=n+' stations · '+x.d.groups.length+' groups · saved '+new Date(x.at).toLocaleDateString(undefined,{month:'short',day:'numeric'});
+  const ld=document.createElement('button');ld.type='button';ld.textContent='Load';ld.className='go';ld.onclick=()=>{undoSet=snap();const d=JSON.parse(JSON.stringify(x.d));stS=d.stS;groups=d.groups;roster=d.roster;plan=d.plan;planCustom=d.planCustom;stR=0;stSample=false;stSave();
+    $('stStations').value=stS;$('stRoster').value=roster.join('\n');svMsg('Loaded “'+x.name+'”. ',true)};
+  const up=document.createElement('button');up.type='button';up.textContent='Replace with current';up.onclick=()=>{x.d=snap();x.at=Date.now();store.set('stSets',sets);drawSaved();svMsg('Updated “'+x.name+'”.')};
+  const del=document.createElement('button');del.type='button';del.textContent='Delete';del.setAttribute('aria-label','Delete '+x.name);del.onclick=()=>{const gone=sets.splice(i,1)[0];store.set('stSets',sets);drawSaved();svMsg('Deleted “'+gone.name+'”. ',false,()=>{sets.splice(i,0,gone);store.set('stSets',sets);drawSaved();svMsg('Restored “'+gone.name+'”.')})};
+  li.append(b,sm,ld,up,del);ul.append(li)})}
+let undoSet=null;
+function svMsg(t,canUndoLoad,undoFn){const m=$('svMsg');m.textContent=t;const fn=canUndoLoad?()=>{const d=undoSet;stS=d.stS;groups=d.groups;roster=d.roster;plan=d.plan;planCustom=d.planCustom;stSave();$('stStations').value=stS;$('stRoster').value=roster.join('\n');svMsg('Went back to what you had before.')}:undoFn;
+  if(fn){const u=document.createElement('button');u.type='button';u.textContent='Undo';u.onclick=fn;m.append(u)}}
+$('svForm').onsubmit=e=>{e.preventDefault();const n=$('svName').value.trim()||('Setup '+(sets.length+1));const ex=sets.find(x=>x.name===n);if(ex){ex.d=snap();ex.at=Date.now()}else sets.push({name:n,at:Date.now(),d:snap()});store.set('stSets',sets);$('svName').value='';drawSaved();svMsg((ex?'Updated “':'Saved “')+n+'”.')};
+function backupText(){const data={};try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith('xb-'))data[k]=localStorage.getItem(k)}}catch(e){}return JSON.stringify({app:'classroom-board',v:1,saved:new Date().toISOString(),data})}
+function restore(txt){let o;try{o=JSON.parse(txt.trim())}catch(e){$('bkMsg').textContent='That doesn’t look like a backup. Make sure you copied the whole thing.';return}
+  if(!o||o.app!=='classroom-board'||!o.data){$('bkMsg').textContent='That isn’t a Classroom board backup.';return}
+  try{Object.keys(o.data).forEach(k=>{if(k.startsWith('xb-'))localStorage.setItem(k,o.data[k])})}catch(e){$('bkMsg').textContent='This browser won’t let the board save, so the backup can’t be restored here.';return}
+  $('bkMsg').textContent='Restored. Reloading the board…';setTimeout(()=>location.reload(),900)}
+const dlP=(window.claude&&window.claude.use)?window.claude.use('downloads').catch(()=>null):null;
+$('bkDl').onclick=async()=>{const d=new Date(),fn=`classroom-board-backup-${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}.json`,txt=backupText();
+  if(dlP){const dl=await dlP;if(dl){try{await dl.save({filename:fn,data:txt});$('bkMsg').textContent='Backup saved to your downloads.'}catch(e){$('bkMsg').textContent='The download didn’t go through. You can use Copy backup code instead.'}return}}
+  try{const b=new Blob([txt],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=fn;document.body.append(a);a.click();a.remove();
+  $('bkMsg').textContent='If no file appeared in your downloads, use Copy backup code instead and paste it into a document or email.'}catch(e){$('bkMsg').textContent='Downloading isn’t allowed here. Use Copy backup code instead.'}};
+$('bkCopy').onclick=async()=>{const t=backupText();try{await navigator.clipboard.writeText(t);$('bkMsg').textContent='Copied. Paste it into a document or email to keep it safe.'}catch(e){$('bkCode').value=t;$('bkCode').select();$('bkMsg').textContent='Copying isn’t allowed here, so the code is in the box above. Select it all and copy it.'}};
+$('bkFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)restore(await f.text())};
+$('bkPaste').onclick=()=>restore($('bkCode').value);
+
 $('stAuto').checked=store.get('stAuto',true);$('stRestart').checked=store.get('stRestart',false);
 $('stAuto').onchange=()=>store.set('stAuto',$('stAuto').checked);$('stRestart').onchange=()=>store.set('stRestart',$('stRestart').checked);
 
