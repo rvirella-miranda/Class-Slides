@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Classroom board</title>
-<meta name="claude:search" content="A year-round classroom board for a projector or smartboard with a big countdown timer, a message panel that can rotate messages or show a station rotation chart, and a music-box playlist. Seasonal and holiday themes such as winter holidays, New Year, Valentine’s Day, St. Patrick’s Day, spring, Easter, summer, fall, Halloween and Thanksgiving switch automatically by date, each with illustrated scenes, falling effects like snow, leaves or hearts, and matching public-domain tunes. Also called a classroom screen, class timer board or holiday class dashboard.">
+<meta name="claude:search" content="A year-round classroom board for a projector or smartboard with a big countdown timer, a message panel that can rotate messages or show a station rotation chart, and a music-box playlist, with a presentation mode that hides the settings. Seasonal and holiday themes such as winter holidays, New Year, Valentine’s Day, St. Patrick’s Day, spring, Easter, summer, fall, Halloween and Thanksgiving switch automatically by date, each with illustrated scenes, falling effects like snow, leaves or hearts, matching public-domain tunes and ambient sounds such as a fireplace, birdsong, rain, ocean waves, sleigh bells and spooky wind. Also called a classroom screen, class timer board or holiday class dashboard.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;600;800&family=Shantell+Sans:wght@600;800&display=swap" rel="stylesheet">
@@ -73,6 +73,15 @@ select{min-height:44px;font:inherit;font-size:16px;border-radius:12px;border:1px
 .stp.open{color:var(--soft)}
 body.wide main{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr)}
 #timer{container-type:inline-size}
+/* presentation */
+body.present :is(.tools,#cdPanel,#minus,#plus,#presets,.set,.ptop,#mOne .row,label[for=rotWhen],#rotWhen,#rotEdit,#rotEditor,#stEdit,#stEditor,#stNote,#rep,#lform,#lerr,#links,#lnote){display:none!important}
+body.present #today{pointer-events:none}
+body.present #msgbox{border-color:transparent;resize:none}
+#pbar{position:fixed;right:max(2.5vw,16px);top:14px;z-index:4;display:none;gap:8px;opacity:.35;transition:opacity .2s}
+#pbar:hover,#pbar:focus-within{opacity:1}
+body.present #pbar{display:flex}
+body.present.so #pbar{display:none}
+#pbar button{background:var(--panel);backdrop-filter:blur(8px)}
 /* scene only */
 body.so .wrap{display:none}
 #photo{position:fixed;inset:0;z-index:0;background:center/cover no-repeat;display:none}
@@ -547,6 +556,7 @@ h3{font:800 17px/1.2 var(--fun);margin:4px 0 0;color:var(--gold)}
   <rect width="1600" height="900" fill="url(#haze)"/>
 </svg>
 <canvas id="snow" aria-hidden="true"></canvas>
+<div id="pbar"><button id="pFs">Full screen</button><button id="pExit">Exit presentation</button></div>
 <div id="peek"><span id="peekClock"></span><button id="peekBtn" class="go">Show board</button></div>
 
 <div class="wrap">
@@ -556,7 +566,8 @@ h3{font:800 17px/1.2 var(--fun);margin:4px 0 0;color:var(--gold)}
       <label class="sm" for="themeSel">Theme</label><select id="themeSel"></select>
       <div class="scenes" role="group" aria-label="Scene"><span>Scene: <b id="sceneName"></b></span><span id="sceneBtns" style="display:contents"></span><label class="addpic" title="Use your own picture">+<input id="picIn" type="file" accept="image/png,image/jpeg,image/gif,image/webp" aria-label="Use your own picture as the background"></label><button id="picDel" hidden>Remove picture</button></div>
       <button id="snowBtn" class="on" aria-pressed="true">Snow on</button>
-      <button id="fireBtn" aria-pressed="false">Fireplace sound</button>
+      <label class="sm" for="sndSel">Sound</label><select id="sndSel"></select>
+      <button id="presBtn" class="go">Present</button>
       <button id="soBtn">Scene only</button>
       <button id="fsBtn">Full screen</button>
     </div>
@@ -584,7 +595,7 @@ h3{font:800 17px/1.2 var(--fun);margin:4px 0 0;color:var(--gold)}
         <button id="plus" aria-label="Add one minute">+1 min</button>
       </div>
       <div class="row c presets" id="presets"></div>
-      <div class="row c">
+      <div class="row c set">
         <label class="sm" for="tmin">Custom minutes</label>
         <input id="tmin" type="number" min="1" max="180" value="5">
         <button id="setBtn">Set</button>
@@ -626,7 +637,7 @@ h3{font:800 17px/1.2 var(--fun);margin:4px 0 0;color:var(--gold)}
           <button id="stPrev" aria-label="Previous rotation">Prev</button><button id="stNext" class="go">Next rotation</button><button id="stEdit">Edit stations</button>
         </div>
         <div id="stGrid" class="stgrid" aria-live="polite"></div>
-        <div class="row">
+        <div class="row set">
           <label class="sm"><input id="stAuto" type="checkbox"> Rotate when the timer ends</label>
           <label class="sm"><input id="stRestart" type="checkbox"> Then start the next round after a 15-second move</label>
         </div>
@@ -653,16 +664,16 @@ h3{font:800 17px/1.2 var(--fun);margin:4px 0 0;color:var(--gold)}
         <button id="next" aria-label="Next song">Next</button>
         <button id="rep" class="on" aria-pressed="true">Repeat all</button>
       </div>
-      <div class="row">
+      <div class="row set">
         <label class="sm" for="vol">Volume</label>
         <input id="vol" type="range" min="0" max="100" value="60">
         <span class="file"><button tabindex="-1" aria-hidden="true">Add your own songs</button><input id="files" type="file" accept="audio/*" multiple aria-label="Add your own songs"></span>
       </div>
-      <div class="note">Songs are played as a music box right in the page. Added songs stay until the page is closed.</div>
+      <div class="note set">Songs are played as a music box right in the page. Added songs stay until the page is closed.</div>
     </div>
     <div id="side">
       <ol id="list"></ol>
-      <h3>Linked playlists</h3>
+      <h3 class="set">Linked playlists</h3>
       <form id="lform" class="row">
         <input id="lname" type="text" placeholder="Name (optional)" aria-label="Playlist name">
         <input id="lurl" type="url" placeholder="Paste a YouTube, Spotify or Apple Music link" aria-label="Playlist link" required>
@@ -776,7 +787,12 @@ setMode(mode);
 /* scene only */
 const so=on=>{document.body.classList.toggle('so',on);if(on)$('peekBtn').focus();else $('soBtn').focus()};
 $('soBtn').onclick=()=>so(true);$('peekBtn').onclick=()=>so(false);
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('so'))so(false)});
+document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(document.body.classList.contains('so'))so(false);else if(document.body.classList.contains('present'))present(false)});
+/* presentation */
+function present(on){document.body.classList.toggle('present',on);store.set('present',on);if(on){$('cdPanel').hidden=true;['rotEditor','stEditor'].forEach(id=>{if(!$(id).hidden)$(id.replace('Editor','Done')).click()})}(on?$('pExit'):$('presBtn')).focus()}
+$('presBtn').onclick=()=>present(true);$('pExit').onclick=()=>present(false);$('pFs').onclick=()=>$('fsBtn').click();
+if(store.get('present',false))document.body.classList.add('present');
+document.addEventListener('fullscreenchange',()=>{$('pFs').textContent=document.fullscreenElement?'Exit full screen':'Full screen'});
 
 
 /* songs: note:beats, R = rest */
@@ -832,7 +848,7 @@ $('prev').onclick=()=>load(cur-1,playing);
 $('list').onclick=e=>{const b=e.target.closest('button');if(b)load(+b.dataset.i,true)};
 $('rep').onclick=()=>{repeat=!repeat;$('rep').classList.toggle('on',repeat);$('rep').setAttribute('aria-pressed',repeat)};
 $('vol').value=store.get('vol',60);
-$('vol').oninput=()=>{store.set('vol',+$('vol').value);if(mGain)mGain.gain.value=vol();au.volume=vol();if(fireGain)fireGain.gain.value=vol()*.9};
+$('vol').oninput=()=>{store.set('vol',+$('vol').value);if(mGain)mGain.gain.value=vol();au.volume=vol();if(amb)amb.g.gain.setTargetAtTime(vol()*.9,amb.c.currentTime,.05)};
 $('files').onchange=e=>{const fsel=[...e.target.files];if(!fsel.length)return;const first=tracks.length;fsel.forEach(f=>{const t={name:f.name.replace(/\.[^.]+$/,''),kind:'file',url:URL.createObjectURL(f)};tracks.push(t);userTracks.push(t)});e.target.value='';load(first,true)};
 
 /* linked playlists */
@@ -844,15 +860,57 @@ $('lform').onsubmit=e=>{e.preventDefault();let u;try{u=new URL($('lurl').value.t
   links.push({name:nm,url:u.href});store.set('links',links);$('lname').value='';$('lurl').value='';$('lerr').textContent='';renderLinks()};
 renderLinks();
 
-/* fireplace */
-let fireOn=false,fireGain=null,fireNodes=[],popT=null;
-function noiseBuf(c,sec){const b=c.createBuffer(1,c.sampleRate*sec,c.sampleRate),d=b.getChannelData(0);let last=0;for(let i=0;i<d.length;i++){const w=Math.random()*2-1;last=(last+.02*w)/1.02;d[i]=last*3.5}return b}
-function fireStart(){const c=getFx();fireGain=c.createGain();fireGain.gain.value=vol()*.9;fireGain.connect(c.destination);
-  const src=c.createBufferSource();src.buffer=noiseBuf(c,3);src.loop=true;const lp=c.createBiquadFilter();lp.type='lowpass';lp.frequency.value=500;const g=c.createGain();g.gain.value=.5;src.connect(lp).connect(g).connect(fireGain);src.start();fireNodes=[src];
-  const white=c.createBuffer(1,c.sampleRate*.05,c.sampleRate);const wd=white.getChannelData(0);for(let i=0;i<wd.length;i++)wd[i]=Math.random()*2-1;
-  const pop=()=>{if(!fireOn)return;const s=c.createBufferSource();s.buffer=white;const hp=c.createBiquadFilter();hp.type='bandpass';hp.frequency.value=1500+Math.random()*3000;const pg=c.createGain(),t=c.currentTime;const a=Math.random()<.15?.9:.25+Math.random()*.3;pg.gain.setValueAtTime(a,t);pg.gain.exponentialRampToValueAtTime(.001,t+.01+Math.random()*.04);s.connect(hp).connect(pg).connect(fireGain);s.start(t);popT=setTimeout(pop,Math.random()<.3?20+Math.random()*60:120+Math.random()*500)};pop()}
-function fireStop(){clearTimeout(popT);fireNodes.forEach(n=>{try{n.stop()}catch(e){}});if(fireGain)fireGain.disconnect();fireGain=null}
-$('fireBtn').onclick=()=>{fireOn=!fireOn;fireOn?fireStart():fireStop();$('fireBtn').classList.toggle('on',fireOn);$('fireBtn').setAttribute('aria-pressed',fireOn);$('fireBtn').textContent=fireOn?'Fireplace on':'Fireplace sound'};
+/* ambient sounds, all made in the page */
+let amb=null;
+function noiseBuf(c,sec,brown){const b=c.createBuffer(1,c.sampleRate*sec,c.sampleRate),d=b.getChannelData(0);let last=0;for(let i=0;i<d.length;i++){const w=Math.random()*2-1;if(brown){last=(last+.02*w)/1.02;d[i]=last*3.5}else d[i]=w}return b}
+const R=(a,b)=>a+Math.random()*(b-a);
+function A_noise(c,A,brown,sec){const s=c.createBufferSource();s.buffer=noiseBuf(c,sec||4,brown);s.loop=true;s.start();A.nodes.push(s);return s}
+function A_filt(c,type,f,q){const x=c.createBiquadFilter();x.type=type;x.frequency.value=f;if(q)x.Q.value=q;return x}
+function A_gain(c,v){const g=c.createGain();g.gain.value=v;return g}
+function A_lfo(c,A,hz,depth,param,base){param.value=base;const o=c.createOscillator(),g=A_gain(c,depth);o.frequency.value=hz;o.connect(g).connect(param);o.start();A.nodes.push(o)}
+function A_every(A,fn,min,max){const t=()=>{if(!A.alive)return;fn();A.t=setTimeout(t,R(min,max))};A.t=setTimeout(t,R(0,min))}
+function A_every2(A,fn,min,max){const t=()=>{if(!A.alive)return;fn();A.t2=setTimeout(t,R(min,max))};A.t2=setTimeout(t,R(0,min))}
+function blip(c,out,t,f1,f2,len,amp,type){const o=c.createOscillator(),g=c.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f1,t);o.frequency.exponentialRampToValueAtTime(f2,t+len);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(amp,t+Math.min(.01,len/4));g.gain.exponentialRampToValueAtTime(.0005,t+len);o.connect(g).connect(out);o.start(t);o.stop(t+len+.02)}
+function burst(c,out,t,len,amp,ftype,f){const s=c.createBufferSource();s.buffer=c._white||(c._white=noiseBuf(c,1));const x=A_filt(c,ftype,f,1),g=c.createGain();g.gain.setValueAtTime(amp,t);g.gain.exponentialRampToValueAtTime(.0005,t+len);s.connect(x).connect(g).connect(out);s.start(t,R(0,.5));s.stop(t+len+.02)}
+const SOUNDS={
+ fire:{name:'Fireplace',start(c,o,A){A_noise(c,A,true,3).connect(A_filt(c,'lowpass',500)).connect(A_gain(c,.5)).connect(o);
+   A_every(A,()=>{const t=c.currentTime;burst(c,o,t,R(.01,.05),Math.random()<.15?.9:R(.25,.55),'bandpass',R(1500,4500))},30,520)}},
+ rain:{name:'Gentle rain',start(c,o,A){A_noise(c,A,false,4).connect(A_filt(c,'highpass',500)).connect(A_filt(c,'lowpass',5000)).connect(A_gain(c,.12)).connect(o);
+   A_noise(c,A,true,4).connect(A_filt(c,'lowpass',800)).connect(A_gain(c,.35)).connect(o);
+   A_every(A,()=>{const t=c.currentTime;blip(c,o,t,R(2000,4500),R(1200,2500),.04,R(.03,.09))},15,90)}},
+ waves:{name:'Ocean waves',start(c,o,A){const f=A_filt(c,'lowpass',700),g=A_gain(c,.3);A_noise(c,A,false,6).connect(f).connect(g).connect(o);A_lfo(c,A,.09,500,f.frequency,800);A_lfo(c,A,.09,.26,g.gain,.3);
+   A_noise(c,A,true,6).connect(A_filt(c,'lowpass',300)).connect(A_gain(c,.4)).connect(o)}},
+ birds:{name:'Birdsong',start(c,o,A){A_noise(c,A,true,4).connect(A_filt(c,'lowpass',600)).connect(A_gain(c,.2)).connect(o);
+   const song=()=>{let t=c.currentTime;const base=R(2200,3800),n=Math.floor(R(2,6)),kind=Math.floor(R(0,3));for(let i=0;i<n;i++){if(kind===0)blip(c,o,t,base,base*1.5,.08,.3);else if(kind===1)blip(c,o,t,base*1.4,base*.8,.12,.25);else{blip(c,o,t,base,base*1.2,.05,.25);blip(c,o,t+.06,base*1.25,base*.9,.06,.22)}t+=R(.09,.18)}};
+   A_every(A,song,700,2600);A_every2(A,()=>{const t=c.currentTime,b=R(1400,1900);blip(c,o,t,b,b*1.1,.25,.14);blip(c,o,t+.35,b*.84,b*.8,.35,.14)},4000,9000)}},
+ wind:{name:'Winter wind',start(c,o,A){const f=A_filt(c,'bandpass',500,1.2),g=A_gain(c,.6);A_noise(c,A,false,6).connect(f).connect(g).connect(o);A_lfo(c,A,.05,260,f.frequency,560);A_lfo(c,A,.07,.35,g.gain,.55)}},
+ spooky:{name:'Spooky wind',start(c,o,A){const f=A_filt(c,'bandpass',420,7),g=A_gain(c,1.4);A_noise(c,A,false,6).connect(f).connect(g).connect(o);A_lfo(c,A,.04,180,f.frequency,420);A_lfo(c,A,.06,.9,g.gain,1.2);
+   A_noise(c,A,true,6).connect(A_filt(c,'lowpass',250)).connect(A_gain(c,.3)).connect(o);
+   A_every(A,()=>{const t=c.currentTime;const h=(t0,len)=>{const os=c.createOscillator(),gg=c.createGain();os.frequency.setValueAtTime(390,t0);os.frequency.linearRampToValueAtTime(350,t0+len);gg.gain.setValueAtTime(0,t0);gg.gain.linearRampToValueAtTime(.09,t0+.06);gg.gain.linearRampToValueAtTime(0,t0+len);os.connect(gg).connect(o);os.start(t0);os.stop(t0+len+.05)};h(t,.35);h(t+.6,.2);h(t+.85,.5)},9000,16000)}},
+ leaves:{name:'Rustling leaves',start(c,o,A){const g=A_gain(c,.15);A_noise(c,A,false,5).connect(A_filt(c,'highpass',1800)).connect(A_filt(c,'lowpass',7000)).connect(g).connect(o);
+   A_noise(c,A,true,5).connect(A_filt(c,'lowpass',400)).connect(A_gain(c,.25)).connect(o);
+   A_every(A,()=>{const t=c.currentTime;g.gain.setTargetAtTime(R(.05,.35),t,R(.3,.9))},900,2200)}},
+ sleigh:{name:'Sleigh bells',start(c,o,A){A_noise(c,A,false,6).connect(A_filt(c,'bandpass',500,1.2)).connect(A_gain(c,.3)).connect(o);
+   A_every(A,()=>{let t=c.currentTime;const n=Math.floor(R(6,12));for(let i=0;i<n;i++){for(let k=0;k<3;k++){const f=R(3500,6500);blip(c,o,t+R(0,.04),f,f*1.01,R(.15,.3),R(.05,.11),'triangle')}t+=i%2?.22:.14}},4500,9000)}},
+ chimes:{name:'Wind chimes',start(c,o,A){A_noise(c,A,false,6).connect(A_filt(c,'bandpass',600,1)).connect(A_gain(c,.25)).connect(o);
+   const notes=['C6','D6','E6','G6','A6','C7'];A_every(A,()=>{const t=c.currentTime,n=Math.floor(R(1,4));for(let i=0;i<n;i++)bell(c,o,t+i*R(.15,.5),freq(notes[Math.floor(R(0,notes.length))]),R(2.5,4),R(.1,.2))},1200,4200)}},
+ brook:{name:'Babbling brook',start(c,o,A){const fs=[0,1,2].map(()=>A_filt(c,'bandpass',R(600,2400),2.5));const src=A_noise(c,A,false,5),g=A_gain(c,.32);fs.forEach(f=>src.connect(f).connect(g));g.connect(o);
+   A_noise(c,A,true,5).connect(A_filt(c,'lowpass',500)).connect(A_gain(c,.2)).connect(o);
+   A_every(A,()=>{const t=c.currentTime;fs.forEach(f=>f.frequency.setTargetAtTime(R(500,2600),t,.04))},60,160)}},
+ crickets:{name:'Night crickets',start(c,o,A){A_noise(c,A,true,5).connect(A_filt(c,'lowpass',400)).connect(A_gain(c,.2)).connect(o);
+   const chirp=f=>{let t=c.currentTime;for(let i=0;i<3;i++){const os=c.createOscillator(),gg=c.createGain();os.frequency.value=f;gg.gain.setValueAtTime(0,t);gg.gain.linearRampToValueAtTime(.09,t+.005);gg.gain.linearRampToValueAtTime(0,t+.025);os.connect(gg).connect(o);os.start(t);os.stop(t+.03);t+=.045}};
+   A_every(A,()=>chirp(4600),550,800);A_every2(A,()=>chirp(4100),650,1000)}},
+ booms:{name:'Distant fireworks',start(c,o,A){A_noise(c,A,true,5).connect(A_filt(c,'lowpass',300)).connect(A_gain(c,.15)).connect(o);
+   A_every(A,()=>{const t=c.currentTime;burst(c,o,t,1.4,1.6,'lowpass',160);for(let i=0;i<14;i++)burst(c,o,t+.35+R(0,1.1),.03,R(.12,.4),'bandpass',R(2500,6000))},2800,7000)}}
+};
+const THEME_SOUNDS={xmas:['fire','sleigh','wind'],newyear:['fire','booms'],winter:['fire','wind'],valentine:['chimes','fire'],stpat:['brook','birds'],spring:['birds','rain'],easter:['birds','chimes'],summer:['waves','birds','crickets'],fall:['leaves','fire','rain'],halloween:['spooky','crickets'],thanks:['fire','leaves']};
+function ambStop(){if(!amb)return;const A=amb;amb=null;A.alive=false;clearTimeout(A.t);clearTimeout(A.t2);try{A.g.gain.setTargetAtTime(0,A.c.currentTime,.15)}catch(e){}setTimeout(()=>{A.nodes.forEach(n=>{try{n.stop()}catch(e){}});A.g.disconnect()},700)}
+function ambStart(id){ambStop();if(!SOUNDS[id])return;const c=getFx(),g=A_gain(c,0);g.connect(c.destination);g.gain.setTargetAtTime(vol()*.9,c.currentTime,.4);const A={id,c,g,nodes:[],alive:true};amb=A;SOUNDS[id].start(c,g,A)}
+function soundOptions(){const sel=$('sndSel'),list=THEME_SOUNDS[theme.id]||['fire'];sel.innerHTML='<option value="off">Off</option>'+list.map(k=>`<option value="${k}">${SOUNDS[k].name}</option>`).join('');
+  const want=store.get('snd-'+theme.id,'off');sel.value=list.includes(want)?want:'off';
+  if(amb&&amb.id!==sel.value){sel.value==='off'?ambStop():ambStart(sel.value)}}
+$('sndSel').onchange=()=>{const v=$('sndSel').value;store.set('snd-'+theme.id,v);v==='off'?ambStop():ambStart(v)};
+document.addEventListener('pointerdown',()=>{const v=$('sndSel').value;if(!amb&&v&&v!=='off'&&!window._ambTried){window._ambTried=1;ambStart(v)}},{capture:true});
 
 /* full screen */
 $('fsBtn').onclick=()=>{try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{$('fsBtn').textContent='Full screen not allowed here'})}catch(e){}};
@@ -970,7 +1028,7 @@ function setScene(id){const isPic=String(id).startsWith('pic-')&&!!pics[id];if(!
 function setTheme(choice){store.set('theme',choice);const tid=choice==='auto'?autoTheme(new Date()):choice;const changed=!theme||theme.id!==tid;theme=themes.find(t=>t.id===tid)||themes[0];
   $('themeSel').options[0].textContent='Automatic: '+themes.find(t=>t.id===autoTheme(new Date())).name;
   renderSceneBtns();let want=store.get('scene-'+theme.id,null);if(want==null&&theme.id==='xmas')want=store.get('scene','snowy');setScene(want||theme.scenes[0]);
-  if(changed||!tracks.length)loadThemeSongs()}
+  if(changed||!tracks.length)loadThemeSongs();soundOptions()}
 $('themeSel').innerHTML='<option value="auto"></option>'+themes.map(t=>`<option value="${t.id}">${t.name}</option>`).join('');
 $('themeSel').onchange=()=>setTheme($('themeSel').value);
 $('sceneBtns').onclick=e=>{const b=e.target.closest('button');if(b)setScene(b.dataset.s)};
