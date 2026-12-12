@@ -94,6 +94,25 @@ body.pic #photo{display:block}body.pic #scene{display:none}
 body.so #peek{display:flex}
 #peekClock{font:800 28px/1 var(--body);font-variant-numeric:tabular-nums}
 @media(max-width:600px){.two{grid-template-columns:minmax(0,1fr)}}
+main>section{min-height:0}#mSt{min-height:0}
+#stEditor{flex:1;min-height:240px;overflow:auto;padding:2px 4px 2px 2px}#stEditor>*{flex:none}
+#mSt.editing>:is(#stGrid,.set,#stNote){display:none}
+.grcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
+.grc{--gc:#888;border:2px solid var(--line);border-radius:14px;background:var(--field);padding:10px;display:flex;flex-direction:column;gap:8px;cursor:pointer}
+.grc.act{border-color:var(--gc);box-shadow:0 0 0 3px color-mix(in srgb,var(--gc) 25%,transparent)}
+.grc .top{display:flex;gap:6px;align-items:center}
+.grc input,.grc select{min-height:40px;font-size:16px;border-radius:10px;border:1px solid var(--line);background:var(--field);color:var(--ink);padding:0 8px}
+.grc input{flex:1;font-weight:700}
+.grc .x{min-height:40px;padding:0 10px;font-weight:400;color:var(--soft)}
+.dot{width:16px;height:16px;border-radius:50%;flex:none;background:var(--gc)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;min-height:20px}
+.chip{min-height:40px;border-radius:999px;padding:0 14px;font-size:15px}
+.grc .chip{background:var(--gc);color:#fff;border-color:transparent}
+.grc .chips:empty::after{content:'No one yet';color:var(--soft);font-size:14px}
+#plTable{border-collapse:collapse;width:100%}
+#plTable th,#plTable td{padding:5px;text-align:left;font-size:15px;white-space:nowrap}
+#plTable select{min-width:120px;border-left-width:8px}
+#plTable select.dup{outline:3px solid var(--red);outline-offset:1px}
 /* message */
 #msgbox{flex:1;min-height:180px;width:100%;resize:none;border-radius:14px;border:2px dashed var(--gold);background:var(--field);padding:16px 18px;font:600 min(var(--fs,44px),9vw)/1.2 var(--body);color:var(--ink)}
 #msgbox::placeholder{color:var(--soft)}
@@ -642,9 +661,24 @@ h3{font:800 17px/1.2 var(--fun);margin:4px 0 0;color:var(--gold)}
           <label class="sm"><input id="stRestart" type="checkbox"> Then start the next round after a 15-second move</label>
         </div>
         <div id="stEditor" class="editor" hidden>
-          <div class="two">
-            <div><label class="sm" for="stStations">Stations, one per line</label><textarea id="stStations" rows="7"></textarea></div>
-            <div><label class="sm" for="stGroups">Groups, one per line. Names with commas. Start with “Red:” to name a group.</label><textarea id="stGroups" rows="7"></textarea></div>
+          <div class="seg" id="edTabs" role="group" aria-label="Edit">
+            <button data-t="edSt" aria-pressed="true">Stations</button><button data-t="edGr" aria-pressed="false">Groups</button><button data-t="edPl" aria-pressed="false">Schedule</button>
+          </div>
+          <div id="edSt" class="editor">
+            <label class="sm" for="stStations">Stations, one per line</label><textarea id="stStations" rows="6"></textarea>
+          </div>
+          <div id="edGr" class="editor" hidden>
+            <label class="sm" for="stRoster">Class list, one name per line or separated by commas</label><textarea id="stRoster" rows="3"></textarea>
+            <div class="row"><button id="grAdd">Add group</button><button id="grShuffle">Shuffle into groups</button><button id="grClear">Empty all groups</button></div>
+            <div class="sm">Click a group to pick it, then tap names to put them in it. Tap a name inside a group to take it out.</div>
+            <div id="grCards" class="grcards"></div>
+            <div class="sm" id="poolLab">Not in a group yet</div><div id="grPool" class="chips"></div>
+          </div>
+          <div id="edPl" class="editor" hidden>
+            <div class="sm">Pick which group is at each station in every round. Groups set to stay at a station keep it when you fill automatically.</div>
+            <div class="row"><button id="plAuto">Fill automatically</button><button id="plAdd">Add round</button><button id="plDel">Remove last round</button></div>
+            <div class="scroll"><table id="plTable"></table></div>
+            <div id="plWarn" class="note"></div>
           </div>
           <div class="row"><button id="stDone" class="go">Done</button><button id="stReset">Back to rotation 1</button></div>
         </div>
@@ -754,24 +788,74 @@ $('rotDone').onclick=()=>{rotText=$('rotText').value;store.set('rotText',rotText
 
 /* stations */
 const SAMPLE_ST="Reading corner\nMath games\nWriting table\nTeacher table",SAMPLE_GR="Ava, Liam, Noah, Mia, Ethan\nSofia, Lucas, Zoe, Mateo, Chloe\nAmir, Grace, Owen, Layla, Jack\nNora, Eli, Ruby, Kai, Hazel";
-let stS=store.get('stS',SAMPLE_ST),stG=store.get('stG',SAMPLE_GR),stR=store.get('stR',0);
-const gcol=['#c8354a','#2f7d5b','#2f6f9f','#b0701f','#7a4fa8','#a0436e','#3f7f86','#6b6b2a'];
-function stParse(){const st=stS.split('\n').map(x=>x.trim()).filter(Boolean);const gr=stG.split('\n').map(x=>x.trim()).filter(Boolean).map((l,i)=>{const m=l.match(/^([^:,]{1,24}):\s*(.*)$/);return{label:m?m[1].trim():'Group '+(i+1),names:(m?m[2]:l).split(',').map(x=>x.trim()).filter(Boolean),c:gcol[i%gcol.length]}});return{st,gr}}
-function stDraw(){const{st,gr}=stParse(),S=st.length,g=$('stGrid');g.innerHTML='';
-  if(!S){g.textContent='Click Edit stations to add your stations and groups.';$('stRound').textContent='';return}
-  stR=((stR%S)+S)%S;store.set('stR',stR);$('stRound').textContent='Rotation '+(stR+1)+' of '+S;
-  st.forEach((name,i)=>{const gi=((i-stR)%S+S)%S,grp=gr[gi];const c=document.createElement('div');c.className='stc';
+const gcol=['#c8354a','#2f7d5b','#2f6f9f','#b0701f','#7a4fa8','#a0436e','#3f7f86','#6b6b2a','#d0662a','#4a5aa8'];
+let stS=store.get('stS',SAMPLE_ST),stR=store.get('stR',0),stSample=store.get('stSample',null);
+let groups=store.get('stGroups',null),roster=store.get('stRoster',null),plan=store.get('stPlan',null),planCustom=store.get('stPlanCustom',false),actG=0;
+if(!groups){const old=store.get('stG',SAMPLE_GR);groups=old.split('\n').map(x=>x.trim()).filter(Boolean).map((l,i)=>{const m=l.match(/^([^:,]{1,24}):\s*(.*)$/);return{label:m?m[1].trim():'Group '+(i+1),names:(m?m[2]:l).split(',').map(x=>x.trim()).filter(Boolean),stay:-1}});if(stSample===null)stSample=old===SAMPLE_GR&&stS===SAMPLE_ST}
+if(!roster)roster=[...new Set(groups.flatMap(g=>g.names))];
+const stList=()=>stS.split('\n').map(x=>x.trim()).filter(Boolean);
+const gc=i=>gcol[i%gcol.length];
+function stSave(){store.set('stS',stS);store.set('stGroups',groups);store.set('stRoster',roster);store.set('stPlan',plan);store.set('stPlanCustom',planCustom);store.set('stSample',stSample)}
+function autoFill(){const S=stList().length;const pinned=new Map();groups.forEach((g,i)=>{if(g.stay>=0&&g.stay<S&&!pinned.has(g.stay))pinned.set(g.stay,i)});
+  const free=[...Array(S).keys()].filter(k=>!pinned.has(k)),mov=groups.map((g,i)=>i).filter(i=>![...pinned.values()].includes(i));const R=Math.max(free.length,1);
+  plan=Array.from({length:R},(_, r)=>{const row=Array(S).fill(-1);pinned.forEach((gi,k)=>row[k]=gi);free.forEach((k,j)=>{const idx=((j-r)%free.length+free.length)%free.length;row[k]=idx<mov.length?mov[idx]:-1});return row});planCustom=false}
+function normPlan(){const S=stList().length;if(!plan||!plan.length||!planCustom){autoFill();return}
+  plan=plan.map(row=>Array.from({length:S},(_, k)=>{const v=row[k];return v>=0&&v<groups.length?v:-1}))}
+function stDraw(){normPlan();const st=stList(),S=st.length,g=$('stGrid');g.innerHTML='';
+  if(!S){g.textContent='Click Edit stations to add your stations and groups.';$('stRound').textContent='';$('stNote').textContent='';return}
+  const R=plan.length;stR=((stR%R)+R)%R;store.set('stR',stR);$('stRound').textContent='Rotation '+(stR+1)+' of '+R;
+  st.forEach((name,i)=>{const gi=plan[stR][i],grp=groups[gi];const c=document.createElement('div');c.className='stc';
     const n=document.createElement('div');n.className='stn';n.textContent=name;c.append(n);
-    if(grp){const b=document.createElement('span');b.className='stg';b.style.background=grp.c;b.textContent=grp.label;const pp=document.createElement('div');pp.className='stp';pp.textContent=grp.names.join(', ');c.append(b,pp)}
+    if(grp){const b=document.createElement('span');b.className='stg';b.style.background=gc(gi);b.textContent=grp.label;const pp=document.createElement('div');pp.className='stp';pp.textContent=grp.names.join(', ')||'No students yet';c.append(b,pp)}
     else{const pp=document.createElement('div');pp.className='stp open';pp.textContent='Open';c.append(pp)}
     g.append(c)});
-  const notes=[];if(stS===SAMPLE_ST&&stG===SAMPLE_GR)notes.push('Sample stations and names. Click Edit stations to use your class.');
-  if(gr.length>S)notes.push('There are more groups than stations, so '+(gr.length-S)+' group'+(gr.length-S>1?'s are':' is')+' left out. Add a station or merge groups.');
+  const notes=[];if(stSample)notes.push('Sample stations and names. Click Edit stations to use your class.');
+  const used=new Set(plan.flat());const out=groups.map((g,i)=>i).filter(i=>!used.has(i));if(out.length)notes.push(out.map(i=>groups[i].label).join(', ')+(out.length>1?' are':' is')+' not in the schedule. Add a station or set it in Schedule.');
   $('stNote').textContent=notes.join(' ')}
 function stGo(d){stR+=d;stDraw()}
 $('stPrev').onclick=()=>stGo(-1);$('stNext').onclick=()=>stGo(1);
-$('stEdit').onclick=()=>{$('stStations').value=stS;$('stGroups').value=stG;$('stEditor').hidden=false;$('stGrid').hidden=true;$('stStations').focus()};
-$('stDone').onclick=()=>{stS=$('stStations').value;stG=$('stGroups').value;store.set('stS',stS);store.set('stG',stG);$('stEditor').hidden=true;$('stGrid').hidden=false;stDraw()};
+/* editor */
+function edTab(id){['edSt','edGr','edPl'].forEach(t=>$(t).hidden=t!==id);document.querySelectorAll('#edTabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===id));if(id==='edGr')drawGroups();if(id==='edPl')drawPlan()}
+$('edTabs').onclick=e=>{const b=e.target.closest('button');if(b)edTab(b.dataset.t)};
+function changed(){stSample=false;stSave()}
+function mkChip(name,cls){const b=document.createElement('button');b.type='button';b.className='chip'+(cls?' '+cls:'');b.textContent=name;return b}
+function drawGroups(){const st=stList(),box=$('grCards');box.innerHTML='';if(actG>=groups.length)actG=Math.max(0,groups.length-1);
+  groups.forEach((g,i)=>{const c=document.createElement('div');c.className='grc'+(i===actG?' act':'');c.style.setProperty('--gc',gc(i));c.setAttribute('role','group');
+    const top=document.createElement('div');top.className='top';const d=document.createElement('span');d.className='dot';
+    const inp=document.createElement('input');inp.value=g.label;inp.setAttribute('aria-label','Group name');inp.oninput=()=>{g.label=inp.value;changed()};
+    const x=document.createElement('button');x.type='button';x.className='x';x.textContent='Remove';x.setAttribute('aria-label','Remove '+g.label);
+    x.onclick=e=>{e.stopPropagation();groups.splice(i,1);if(plan)plan=plan.map(r=>r.map(v=>v===i?-1:v>i?v-1:v));changed();drawGroups()};
+    top.append(d,inp,x);
+    const sel=document.createElement('select');sel.setAttribute('aria-label','Where '+g.label+' goes');sel.innerHTML='<option value="-1">Rotates through stations</option>'+st.map((n,k)=>`<option value="${k}"></option>`).join('');
+    [...sel.options].slice(1).forEach((o,k)=>o.textContent='Stays at '+st[k]);sel.value=g.stay<st.length?g.stay:-1;sel.onchange=()=>{g.stay=+sel.value;if(!planCustom)autoFill();changed()};
+    const ch=document.createElement('div');ch.className='chips';g.names.forEach(nm=>{const b=mkChip(nm);b.setAttribute('aria-label','Take '+nm+' out of '+g.label);b.onclick=e=>{e.stopPropagation();g.names=g.names.filter(x=>x!==nm);changed();drawGroups()};ch.append(b)});
+    c.onclick=e=>{if(e.target.closest('input,select,button'))return;actG=i;drawGroups()};
+    c.append(top,sel,ch);box.append(c)});
+  const inG=new Set(groups.flatMap(g=>g.names)),pool=$('grPool');pool.innerHTML='';const free=roster.filter(n=>!inG.has(n));
+  $('poolLab').textContent=groups.length?(free.length?'Not in a group yet: tap to add to '+(groups[actG]?.label||''):'Everyone is in a group.'):'Add a group to start.';
+  free.forEach(nm=>{const b=mkChip(nm);b.onclick=()=>{if(!groups[actG])return;groups[actG].names.push(nm);changed();drawGroups()};pool.append(b)})}
+$('stRoster').oninput=()=>{roster=[...new Set($('stRoster').value.split(/[\n,]/).map(x=>x.trim()).filter(Boolean))];const keep=new Set(roster);groups.forEach(g=>g.names=g.names.filter(n=>keep.has(n)));changed();drawGroups()};
+$('grAdd').onclick=()=>{groups.push({label:'Group '+(groups.length+1),names:[],stay:-1});actG=groups.length-1;if(!planCustom)autoFill();changed();drawGroups()};
+$('grClear').onclick=()=>{groups.forEach(g=>g.names=[]);changed();drawGroups()};
+$('grShuffle').onclick=()=>{if(!groups.length)return;const a=[...roster];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}groups.forEach(g=>g.names=[]);a.forEach((n,i)=>groups[i%groups.length].names.push(n));changed();drawGroups()};
+function drawPlan(){normPlan();const st=stList(),t=$('plTable');t.innerHTML='';
+  const h=document.createElement('tr');h.innerHTML='<th>Round</th>';st.forEach(n=>{const th=document.createElement('th');th.textContent=n;h.append(th)});t.append(h);
+  const warn=[];
+  plan.forEach((row,r)=>{const tr=document.createElement('tr');const th=document.createElement('th');th.textContent=r+1;tr.append(th);
+    const seen={};row.forEach(v=>{if(v>=0)seen[v]=(seen[v]||0)+1});
+    row.forEach((v,k)=>{const td=document.createElement('td'),sel=document.createElement('select');sel.setAttribute('aria-label','Round '+(r+1)+', '+st[k]);
+      sel.innerHTML='<option value="-1">Open</option>'+groups.map((g,i)=>`<option value="${i}"></option>`).join('');[...sel.options].slice(1).forEach((o,i)=>o.textContent=groups[i].label);
+      sel.value=v;sel.style.borderLeftColor=v>=0?gc(v):'var(--line)';if(v>=0&&seen[v]>1)sel.classList.add('dup');
+      sel.onchange=()=>{plan[r][k]=+sel.value;planCustom=true;changed();drawPlan()};td.append(sel);tr.append(td)});
+    Object.keys(seen).forEach(gi=>{if(seen[gi]>1)warn.push('Round '+(r+1)+': '+groups[gi].label+' is at two stations.')});
+    t.append(tr)});
+  $('plWarn').textContent=warn.join(' ')}
+$('plAuto').onclick=()=>{autoFill();changed();drawPlan()};
+$('plAdd').onclick=()=>{normPlan();plan.push(plan.length?[...plan[plan.length-1]]:Array(stList().length).fill(-1));planCustom=true;changed();drawPlan()};
+$('plDel').onclick=()=>{normPlan();if(plan.length>1){plan.pop();planCustom=true;changed();drawPlan()}};
+$('stStations').oninput=()=>{stS=$('stStations').value;const S=stList().length;groups.forEach(g=>{if(g.stay>=S)g.stay=-1});changed()};
+$('stEdit').onclick=()=>{$('stStations').value=stS;$('stRoster').value=roster.join('\n');$('stEditor').hidden=false;$('mSt').classList.add('editing');edTab('edSt');$('stStations').focus()};
+$('stDone').onclick=()=>{stSave();$('stEditor').hidden=true;$('mSt').classList.remove('editing');stDraw()};
 $('stReset').onclick=()=>{stR=0;stDraw()};
 $('stAuto').checked=store.get('stAuto',true);$('stRestart').checked=store.get('stRestart',false);
 $('stAuto').onchange=()=>store.set('stAuto',$('stAuto').checked);$('stRestart').onchange=()=>store.set('stRestart',$('stRestart').checked);
