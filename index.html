@@ -101,7 +101,8 @@ main>section{min-height:0}#mSt{min-height:0}
 .pers{display:flex;flex-wrap:wrap;gap:6px}
 .pers button{font-size:15px}
 .pers button[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
-#perSkill{flex:1 1 260px;min-height:44px;border-radius:12px;border:1px dashed var(--gold);background:var(--field);color:var(--ink);padding:0 14px;font:700 clamp(18px,1.7vw,26px)/1.2 var(--fun)}
+#perSkill{flex:1 1 100%;display:block;width:100%;min-height:44px;resize:none;field-sizing:content;overflow:hidden;overflow-wrap:anywhere;border-radius:12px;border:1px dashed var(--gold);background:var(--field);color:var(--ink);padding:8px 14px;font:700 clamp(18px,1.7vw,26px)/1.25 var(--fun)}
+@supports not (field-sizing:content){#perSkill{overflow:auto;height:auto;min-height:3.2em}}
 #perSkill::placeholder{color:var(--soft);font-weight:600}
 body.present #perSkill{border-color:transparent;background:transparent;pointer-events:none;padding-left:0}
 body.present #perSkill:placeholder-shown{display:none}
@@ -627,7 +628,6 @@ h3{font:800 17px/1.2 var(--fun);margin:4px 0 0;color:var(--gold)}
         <button id="resetBtn" class="big">Reset</button>
         <button id="plus" aria-label="Add one minute">+1 min</button>
       </div>
-      <div class="row c presets" id="presets"></div>
       <div class="row c set">
         <label class="sm" for="tmin">Custom minutes</label>
         <input id="tmin" type="number" min="1" max="180" value="5">
@@ -667,7 +667,7 @@ h3{font:800 17px/1.2 var(--fun);margin:4px 0 0;color:var(--gold)}
       <div id="mSt" class="mode" hidden>
         <div class="perbar">
           <div class="pers" id="perBtns" role="group" aria-label="Class period"></div>
-          <input id="perSkill" type="text" placeholder="Today’s skill, like Solving two-step equations" aria-label="Today’s skill for this period">
+          <textarea id="perSkill" rows="1" spellcheck="true" placeholder="Today’s skill, like Solving two-step equations" aria-label="Today’s skill for this period" onkeydown="if(event.key==='Enter')event.preventDefault()"></textarea>
         </div>
         <div class="row">
           <b id="stRound" class="rnd"></b>
@@ -791,8 +791,6 @@ $('startBtn').onclick=()=>{running?(stop(),$('status').textContent='Paused'):sta
 $('resetBtn').onclick=()=>setTime(total);
 $('plus').onclick=()=>{if(running){endAt+=60000;total+=60;step()}else{total=left+60;left=total;draw()}};
 $('minus').onclick=()=>{if(running){endAt=Math.max(Date.now()+1000,endAt-60000);step()}else{left=Math.max(60,left-60);total=left;draw()}};
-$('presets').innerHTML=[1,2,3,5,10,12,15,20,30].map(m=>`<button data-m="${m}">${m} min</button>`).join('');
-$('presets').onclick=e=>{const b=e.target.closest('button');if(b)setTime(b.dataset.m*60)};
 $('setBtn').onclick=()=>{const v=parseFloat($('tmin').value);if(v>0)setTime(Math.round(v*60))};
 $('tmin').onkeydown=e=>{if(e.key==='Enter')$('setBtn').click()};
 draw();
